@@ -1,0 +1,126 @@
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { useEffect, useMemo, useState } from "react";
+import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
+
+import { CATEGORIES, CATEGORY_OPTIONS } from "./categories";
+import { supabase } from "./supabaseClient";
+
+const ANGREN_CENTER = [40.9, 70.144];
+const ACTIVE_STATUSES = ["unconfirmed", "confirmed"];
+const REFRESH_INTERVAL_MS = 30_000;
+
+function buildIcon(category, status) {
+  const info = CATEGORIES[category] ?? CATEGORIES.other;
+  const backgroundColor = status === "confirmed" ? "#e74c3c" : "#95a5a6";
+
+  return L.divIcon({
+    className: "angrensignal-marker",
+    html: `<div style="
+      background:${backgroundColor};
+      width:30px;height:30px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;
+      border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.4);
+      font-size:16px;">${info.emoji}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    popupAnchor: [0, -15],
+  });
+}
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export default function App() {
+  const [reports, setReports] = useState([]);
+  const [category, setCategory] = useState("all");
+
+  async function loadReports() {
+    const { data, error } = await supabase
+      .from("reports")
+      .select("*")
+      .in("status", ACTIVE_STATUSES)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Ошибка загрузки репортов:", error.message);
+      return;
+    }
+    setReports(data ?? []);
+  }
+
+  useEffect(() => {
+    loadReports();
+    const interval = setInterval(loadReports, REFRESH_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, []);
+
+  const filteredReports = useMemo(() => {
+    if (category === "all") return reports;
+    return reports.filter((r) => r.category === category);
+  }, [reports, category]);
+
+  return (
+    <div style={{ position: "relative", height: "100vh", width: "100vw" }}>
+      <div className="filter-bar">
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {CATEGORY_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <MapContainer
+        center={ANGREN_CENTER}
+        zoom={13}
+        style={{ height: "100%", width: "100%" }}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+
+        {filteredReports.map((report) => {
+          const info = CATEGORIES[report.category] ?? CATEGORIES.other;
+          return (
+            <Marker
+              key={report.id}
+              position={[report.latitude, report.longitude]}
+              icon={buildIcon(report.category, report.status)}
+            >
+              <Popup>
+                <div className="popup-content">
+                  <div>
+                    <b>
+                      {info.emoji} {info.label}
+                    </b>
+                  </div>
+                  <div>Сообщено: {formatTime(report.created_at)}</div>
+                  <div
+                    className={
+                      report.status === "confirmed"
+                        ? "popup-status-confirmed"
+                        : "popup-status-unconfirmed"
+                    }
+                  >
+                    {report.status === "confirmed"
+                      ? "Подтверждено соседями"
+                      : "Пока не подтверждено"}
+                  </div>
+                </div>
+              </Popup>
+            </Marker>
+          );
+        })}
+      </MapContainer>
+    </div>
+  );
+}

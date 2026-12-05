@@ -1,0 +1,43 @@
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+.filter-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  padding: 6px 10px;
+}
+
+.filter-bar select {
+  font-size: 15px;
+  padding: 6px;
+  border: none;
+  outline: none;
+}
+
+.popup-content {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.popup-status-unconfirmed {
+  color: #7f8c8d;
+  font-weight: 600;
+}
+
+.popup-status-confirmed {
+  color: #c0392b;
+  font-weight: 600;
+}

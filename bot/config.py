@@ -1,0 +1,23 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+BOT_TOKEN = os.environ["BOT_TOKEN"]
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_KEY = os.environ["SUPABASE_KEY"]
+
+# Бизнес-правила проекта AngrenSignal (зафиксированы в README.md)
+CONFIRM_RADIUS_METERS = 300
+CONFIRM_WINDOW_MINUTES = 45  # окно поиска похожих репортов для подтверждения (30-60 минут)
+EXPIRE_WINDOW_HOURS = 3
+MIN_REPORT_INTERVAL_MINUTES = 5
+
+CATEGORIES = {
+    "light": "💡 Свет",
+    "water": "💧 Вода",
+    "gas": "🔥 Газ",
+    "heating": "🌡 Отопление",
+    "other": "❓ Другое",
+}

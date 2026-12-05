@@ -1,0 +1,144 @@
+from datetime import datetime, timedelta, timezone
+from math import asin, cos, radians, sin, sqrt
+
+from supabase import Client, create_client
+
+from config import (
+    CONFIRM_RADIUS_METERS,
+    CONFIRM_WINDOW_MINUTES,
+    EXPIRE_WINDOW_HOURS,
+    MIN_REPORT_INTERVAL_MINUTES,
+    SUPABASE_KEY,
+    SUPABASE_URL,
+)
+
+ACTIVE_STATUSES = ("unconfirmed", "confirmed")
+EARTH_RADIUS_METERS = 6_371_000
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    lat1_r, lon1_r, lat2_r, lon2_r = map(radians, (lat1, lon1, lat2, lon2))
+    dlat = lat2_r - lat1_r
+    dlon = lon2_r - lon1_r
+    a = sin(dlat / 2) ** 2 + cos(lat1_r) * cos(lat2_r) * sin(dlon / 2) ** 2
+    return 2 * EARTH_RADIUS_METERS * asin(sqrt(a))
+
+
+def expire_old_reports() -> None:
+    """Переводит в статус expired все активные репорты старше EXPIRE_WINDOW_HOURS."""
+    cutoff = _utcnow() - timedelta(hours=EXPIRE_WINDOW_HOURS)
+    supabase.table("reports").update({"status": "expired"}).in_(
+        "status", ACTIVE_STATUSES
+    ).lt("created_at", cutoff.isoformat()).execute()
+
+
+def get_active_report_for_user(user_id: int) -> dict | None:
+    expire_old_reports()
+    res = (
+        supabase.table("reports")
+        .select("*")
+        .eq("user_id", user_id)
+        .in_("status", ACTIVE_STATUSES)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return res.data[0] if res.data else None
+
+
+def get_last_report_for_user(user_id: int) -> dict | None:
+    res = (
+        supabase.table("reports")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return res.data[0] if res.data else None
+
+
+def can_create_report(user_id: int) -> tuple[bool, str | None]:
+    """Проверяет анти-спам правила. Возвращает (можно_ли, причина_отказа)."""
+    if get_active_report_for_user(user_id) is not None:
+        return False, "active_exists"
+
+    last = get_last_report_for_user(user_id)
+    if last is not None:
+        created_at = datetime.fromisoformat(last["created_at"])
+        if _utcnow() - created_at < timedelta(minutes=MIN_REPORT_INTERVAL_MINUTES):
+            return False, "too_soon"
+
+    return True, None
+
+
+def find_nearby_matches(category: str, latitude: float, longitude: float) -> list[dict]:
+    """Ищет активные репорты той же категории в радиусе CONFIRM_RADIUS_METERS
+    за последние CONFIRM_WINDOW_MINUTES минут."""
+    cutoff = _utcnow() - timedelta(minutes=CONFIRM_WINDOW_MINUTES)
+    res = (
+        supabase.table("reports")
+        .select("*")
+        .eq("category", category)
+        .in_("status", ACTIVE_STATUSES)
+        .gte("created_at", cutoff.isoformat())
+        .execute()
+    )
+    matches = []
+    for report in res.data:
+        distance = haversine_meters(
+            latitude, longitude, report["latitude"], report["longitude"]
+        )
+        if distance <= CONFIRM_RADIUS_METERS:
+            matches.append(report)
+    return matches
+
+
+def create_report(user_id: int, category: str, latitude: float, longitude: float) -> dict:
+    res = (
+        supabase.table("reports")
+        .insert(
+            {
+                "user_id": user_id,
+                "category": category,
+                "latitude": latitude,
+                "longitude": longitude,
+                "status": "unconfirmed",
+            }
+        )
+        .execute()
+    )
+    new_report = res.data[0]
+
+    matches = find_nearby_matches(category, latitude, longitude)
+    # Исключаем сам только что созданный репорт (на случай совпадения)
+    matches = [m for m in matches if m["id"] != new_report["id"]]
+
+    if matches:
+        now_iso = _utcnow().isoformat()
+        ids_to_confirm = [new_report["id"]] + [m["id"] for m in matches]
+        supabase.table("reports").update(
+            {"status": "confirmed", "confirmed_at": now_iso}
+        ).in_("id", ids_to_confirm).execute()
+        new_report["status"] = "confirmed"
+
+    return new_report
+
+
+def resolve_last_report(user_id: int) -> dict | None:
+    active = get_active_report_for_user(user_id)
+    if active is None:
+        return None
+    res = (
+        supabase.table("reports")
+        .update({"status": "resolved", "resolved_at": _utcnow().isoformat()})
+        .eq("id", active["id"])
+        .execute()
+    )
+    return res.data[0] if res.data else None

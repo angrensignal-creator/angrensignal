@@ -1,0 +1,30 @@
+-- AngrenSignal: схема таблицы reports для Supabase (Postgres)
+-- Выполнить в Supabase Dashboard -> SQL Editor -> New query
+
+create table if not exists reports (
+  id bigint generated always as identity primary key,
+  user_id bigint not null,
+  category text not null check (category in ('light', 'water', 'gas', 'heating', 'other')),
+  latitude double precision not null,
+  longitude double precision not null,
+  status text not null default 'unconfirmed' check (status in ('unconfirmed', 'confirmed', 'resolved', 'expired')),
+  created_at timestamptz not null default now(),
+  confirmed_at timestamptz,
+  resolved_at timestamptz
+);
+
+create index if not exists reports_category_status_idx on reports (category, status);
+create index if not exists reports_user_id_idx on reports (user_id);
+create index if not exists reports_created_at_idx on reports (created_at);
+
+-- Включаем Row Level Security
+alter table reports enable row level security;
+
+-- Публичный read-only доступ для сайта (анонимный ключ anon может только читать)
+create policy "Public read access" on reports
+  for select
+  using (true);
+
+-- Запись/обновление делает только бот через service_role ключ,
+-- который по умолчанию обходит RLS, поэтому отдельная policy для записи не нужна.
+-- Важно: в .env сайта (web/) используйте anon-ключ, а не service_role!
