@@ -8,6 +8,12 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_KEY = os.environ["SUPABASE_KEY"]
 
+# Render задаёт этот адрес автоматически для Web Service (бесплатный тариф).
+# Для локального запуска можно оставить пустым — бот тогда просто не примет вебхук.
+WEBHOOK_URL = os.environ.get("RENDER_EXTERNAL_URL", "")
+WEBHOOK_PATH = f"/webhook/{BOT_TOKEN}"
+PORT = int(os.environ.get("PORT", 8080))
+
 # Бизнес-правила проекта AngrenSignal (зафиксированы в README.md)
 CONFIRM_RADIUS_METERS = 300
 CONFIRM_WINDOW_MINUTES = 45  # окно поиска похожих репортов для подтверждения (30-60 минут)
