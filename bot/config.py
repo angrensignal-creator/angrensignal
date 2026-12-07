@@ -28,9 +28,11 @@ CHANNEL_ID = os.environ.get("CHANNEL_ID", "")
 
 # Telegram user_id администраторов, которым разрешена команда /register_source
 # (регистрация официальных каналов/групп ЖКХ как источников объявлений).
-# Узнать свой id можно у @userinfobot.
+# Можно переопределить через переменную окружения ADMIN_USER_IDS (через запятую).
 ADMIN_USER_IDS = {
-    int(uid) for uid in os.environ.get("ADMIN_USER_IDS", "").split(",") if uid.strip()
+    int(uid)
+    for uid in os.environ.get("ADMIN_USER_IDS", "1690459120").split(",")
+    if uid.strip()
 }
 
 CATEGORIES = {
