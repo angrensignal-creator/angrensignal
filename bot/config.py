@@ -19,6 +19,8 @@ CONFIRM_RADIUS_METERS = 300
 CONFIRM_WINDOW_MINUTES = 45  # окно поиска похожих репортов для подтверждения (30-60 минут)
 EXPIRE_WINDOW_HOURS = 3
 MIN_REPORT_INTERVAL_MINUTES = 5
+SUBSCRIPTION_RADIUS_METERS = 500
+MAP_URL = "https://angrensignal.vercel.app"
 
 CATEGORIES = {
     "light": "💡 Свет",

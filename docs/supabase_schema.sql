@@ -28,3 +28,21 @@ create policy "Public read access" on reports
 -- Запись/обновление делает только бот через service_role ключ,
 -- который по умолчанию обходит RLS, поэтому отдельная policy для записи не нужна.
 -- Важно: в .env сайта (web/) используйте anon-ключ, а не service_role!
+
+-- Миграция: push-уведомления по радиусу (выполнить дополнительно в SQL Editor)
+
+alter table reports add column if not exists notified boolean not null default false;
+
+create table if not exists subscriptions (
+  id bigint generated always as identity primary key,
+  user_id bigint not null unique,
+  latitude double precision not null,
+  longitude double precision not null,
+  radius_meters integer not null default 500,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists subscriptions_user_id_idx on subscriptions (user_id);
+
+alter table subscriptions enable row level security;
+-- Нет публичных policy — таблица доступна только боту через service_role ключ.

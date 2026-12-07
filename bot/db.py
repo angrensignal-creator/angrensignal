@@ -131,6 +131,56 @@ def create_report(user_id: int, category: str, latitude: float, longitude: float
     return new_report
 
 
+def get_subscription(user_id: int) -> dict | None:
+    res = (
+        supabase.table("subscriptions").select("*").eq("user_id", user_id).execute()
+    )
+    return res.data[0] if res.data else None
+
+
+def upsert_subscription(
+    user_id: int, latitude: float, longitude: float, radius_meters: int
+) -> dict:
+    res = (
+        supabase.table("subscriptions")
+        .upsert(
+            {
+                "user_id": user_id,
+                "latitude": latitude,
+                "longitude": longitude,
+                "radius_meters": radius_meters,
+            },
+            on_conflict="user_id",
+        )
+        .execute()
+    )
+    return res.data[0]
+
+
+def delete_subscription(user_id: int) -> None:
+    supabase.table("subscriptions").delete().eq("user_id", user_id).execute()
+
+
+def get_all_subscriptions() -> list[dict]:
+    res = supabase.table("subscriptions").select("*").execute()
+    return res.data
+
+
+def get_unnotified_confirmed_reports() -> list[dict]:
+    res = (
+        supabase.table("reports")
+        .select("*")
+        .eq("status", "confirmed")
+        .eq("notified", False)
+        .execute()
+    )
+    return res.data
+
+
+def mark_report_notified(report_id: int) -> None:
+    supabase.table("reports").update({"notified": True}).eq("id", report_id).execute()
+
+
 def resolve_last_report(user_id: int) -> dict | None:
     active = get_active_report_for_user(user_id)
     if active is None:

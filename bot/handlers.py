@@ -7,12 +7,14 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 import db
-from config import CATEGORIES
+from config import CATEGORIES, SUBSCRIPTION_RADIUS_METERS
 from keyboards import (
+    NOTIFY_BUTTON_TEXT,
     REPORT_BUTTON_TEXT,
     RESOLVE_BUTTON_TEXT,
     category_keyboard,
     main_menu_keyboard,
+    notify_status_keyboard,
     request_location_keyboard,
 )
 
@@ -22,6 +24,10 @@ router = Router()
 
 class ReportFlow(StatesGroup):
     choosing_category = State()
+    waiting_location = State()
+
+
+class NotifyFlow(StatesGroup):
     waiting_location = State()
 
 
@@ -137,4 +143,67 @@ async def resolve_report(message: Message, state: FSMContext) -> None:
         f"Отлично! Жалоба ({CATEGORIES.get(category, category)}) отмечена как решённая "
         "и исчезнет с карты.",
         reply_markup=main_menu_keyboard(),
+    )
+
+
+@router.message(F.text == NOTIFY_BUTTON_TEXT)
+async def notify_status(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    subscription = db.get_subscription(message.from_user.id)
+    if subscription:
+        await message.answer(
+            f"🔔 Уведомления включены. Мы сообщим вам, если в радиусе "
+            f"{subscription['radius_meters']} м от вашей точки появится "
+            "подтверждённая проблема.",
+            reply_markup=notify_status_keyboard(has_subscription=True),
+        )
+        return
+
+    await message.answer(
+        "Включите уведомления, чтобы узнавать о подтверждённых проблемах рядом "
+        f"с вашим домом (в радиусе {SUBSCRIPTION_RADIUS_METERS} м), даже если вы "
+        "не открываете бот.",
+        reply_markup=notify_status_keyboard(has_subscription=False),
+    )
+
+
+@router.callback_query(F.data == "notify:enable")
+async def notify_enable(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(NotifyFlow.waiting_location)
+    await callback.message.edit_text("Включаем уведомления…")
+    await callback.message.answer(
+        "Отправьте геолокацию точки, рядом с которой нужно отслеживать проблемы "
+        "(например, ваш дом).",
+        reply_markup=request_location_keyboard(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "notify:disable")
+async def notify_disable(callback: CallbackQuery) -> None:
+    db.delete_subscription(callback.from_user.id)
+    await callback.message.edit_text("🔕 Уведомления выключены.")
+    await callback.answer()
+
+
+@router.message(NotifyFlow.waiting_location, F.location)
+async def receive_notify_location(message: Message, state: FSMContext) -> None:
+    db.upsert_subscription(
+        user_id=message.from_user.id,
+        latitude=message.location.latitude,
+        longitude=message.location.longitude,
+        radius_meters=SUBSCRIPTION_RADIUS_METERS,
+    )
+    await state.clear()
+    await message.answer(
+        f"🔔 Готово! Уведомления включены для радиуса {SUBSCRIPTION_RADIUS_METERS} м "
+        "вокруг указанной точки.",
+        reply_markup=main_menu_keyboard(),
+    )
+
+
+@router.message(NotifyFlow.waiting_location)
+async def waiting_notify_location_wrong_input(message: Message) -> None:
+    await message.answer(
+        "Пожалуйста, отправьте геолокацию с помощью кнопки «📍 Отправить геолокацию»."
     )

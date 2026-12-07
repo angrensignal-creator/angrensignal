@@ -8,6 +8,7 @@ from aiohttp import web
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 import db
+import notify
 from config import BOT_TOKEN, PORT, WEBHOOK_PATH, WEBHOOK_URL
 from handlers import router
 
@@ -43,6 +44,7 @@ def main() -> None:
 
     scheduler = AsyncIOScheduler()
     scheduler.add_job(db.expire_old_reports, "interval", minutes=5)
+    scheduler.add_job(notify.check_and_notify, "interval", seconds=60, args=[bot])
     scheduler.start()
 
     app = web.Application()
