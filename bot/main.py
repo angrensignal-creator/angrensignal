@@ -5,7 +5,7 @@ import socket
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -55,6 +55,9 @@ async def retry_network_errors(make_request, bot, method):
     raise last_exc
 
 
+scheduler = AsyncIOScheduler()
+
+
 async def on_startup(bot: Bot) -> None:
     if WEBHOOK_URL:
         target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
@@ -66,10 +69,21 @@ async def on_startup(bot: Bot) -> None:
             "На Render он подставляется автоматически (RENDER_EXTERNAL_URL)."
         )
 
+    # Запускаем планировщик здесь, а не в main(), чтобы он точно привязался
+    # к реально работающему event loop aiohttp (а не к какому-то другому,
+    # из-за чего периодические задачи могли вообще не выполняться).
+    if not scheduler.running:
+        scheduler.add_job(db.expire_old_reports, "interval", minutes=5)
+        scheduler.add_job(notify.check_and_notify, "interval", seconds=60, args=[bot])
+        scheduler.add_job(ensure_webhook, "interval", seconds=60, args=[bot])
+        scheduler.start()
+        logger.info("Планировщик запущен")
+
 
 async def ensure_webhook(bot: Bot) -> None:
     """Подстраховка: по неизвестной пока причине вебхук иногда отваливается сам по
     себе без перезапуска контейнера — поэтому проверяем и переустанавливаем часто."""
+    logger.info("ensure_webhook: проверка статуса webhook")
     if not WEBHOOK_URL:
         return
     try:
@@ -82,7 +96,7 @@ async def ensure_webhook(bot: Bot) -> None:
                 target,
             )
             await bot.set_webhook(target, drop_pending_updates=True)
-    except TelegramAPIError:
+    except Exception:
         logger.exception("Не удалось проверить статус webhook")
 
 
@@ -96,12 +110,6 @@ def main() -> None:
     dp = Dispatcher()
     dp.include_router(router)
     dp.startup.register(on_startup)
-
-    scheduler = AsyncIOScheduler()
-    scheduler.add_job(db.expire_old_reports, "interval", minutes=5)
-    scheduler.add_job(notify.check_and_notify, "interval", seconds=60, args=[bot])
-    scheduler.add_job(ensure_webhook, "interval", seconds=60, args=[bot])
-    scheduler.start()
 
     app = web.Application()
     app.router.add_get("/", health)
