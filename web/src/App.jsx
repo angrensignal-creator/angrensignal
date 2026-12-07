@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 
 import { CATEGORIES, CATEGORY_OPTIONS } from "./categories";
+import Dashboard from "./Dashboard";
 import Faq from "./Faq";
 import { supabase } from "./supabaseClient";
 
-const ANGREN_CENTER = [40.9, 70.144];
+const ANGREN_CENTER = [41.015, 70.14];
 const ACTIVE_STATUSES = ["unconfirmed", "confirmed"];
 const REFRESH_INTERVAL_MS = 30_000;
 const BOT_URL = "https://t.me/angrensignal_bot";
@@ -48,6 +49,7 @@ export default function App() {
   const [category, setCategory] = useState("all");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [faqOpen, setFaqOpen] = useState(false);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
 
   async function loadReports() {
     const { data, error } = await supabase
@@ -90,9 +92,14 @@ export default function App() {
         {lastUpdated && (
           <div className="info-card-updated">Обновлено в {formatClock(lastUpdated)}</div>
         )}
-        <button className="info-card-faq" onClick={() => setFaqOpen(true)}>
-          Вопросы и ответы
-        </button>
+        <div className="info-card-links">
+          <button className="info-card-faq" onClick={() => setDashboardOpen(true)}>
+            Статистика
+          </button>
+          <button className="info-card-faq" onClick={() => setFaqOpen(true)}>
+            Вопросы и ответы
+          </button>
+        </div>
       </div>
 
       <div className="filter-bar">
@@ -115,6 +122,7 @@ export default function App() {
       </a>
 
       {faqOpen && <Faq onClose={() => setFaqOpen(false)} />}
+      {dashboardOpen && <Dashboard onClose={() => setDashboardOpen(false)} />}
 
       <MapContainer
         center={ANGREN_CENTER}

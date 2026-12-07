@@ -71,9 +71,15 @@ body,
   margin-top: 2px;
 }
 
+.info-card-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
 .info-card-faq {
   display: block;
-  margin-top: 8px;
   padding: 0;
   border: none;
   background: none;
@@ -81,6 +87,124 @@ body,
   font-size: 13px;
   text-decoration: underline;
   cursor: pointer;
+  text-align: left;
+}
+
+.dashboard-modal {
+  max-width: 640px;
+}
+
+.dash-top-stats {
+  display: flex;
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.dash-stat {
+  flex: 1;
+  text-align: center;
+  background: #f5f6fa;
+  border-radius: 8px;
+  padding: 10px 6px;
+}
+
+.dash-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.dash-stat-label {
+  font-size: 12px;
+  color: #7f8c8d;
+  margin-top: 2px;
+}
+
+.dash-period-switch {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.dash-period-switch button {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #dcdde1;
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.dash-period-switch button.active {
+  background: #2980b9;
+  color: white;
+  border-color: #2980b9;
+}
+
+.dash-section-title {
+  font-size: 14px;
+  margin: 18px 0 8px;
+  color: #2c3e50;
+}
+
+.dash-heatmap {
+  font-size: 11px;
+}
+
+.dash-heatmap-hours {
+  display: flex;
+  margin-left: 28px;
+  justify-content: space-between;
+  width: calc(100% - 28px);
+  color: #95a5a6;
+  margin-bottom: 4px;
+}
+
+.dash-heatmap-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.dash-heatmap-day {
+  width: 22px;
+  color: #7f8c8d;
+  flex-shrink: 0;
+}
+
+.dash-heatmap-cells {
+  display: flex;
+  flex: 1;
+  gap: 1px;
+}
+
+.dash-heatmap-cell {
+  flex: 1;
+  height: 14px;
+  background: #2980b9;
+  border-radius: 2px;
+}
+
+.dash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.dash-table th {
+  text-align: left;
+  color: #7f8c8d;
+  font-weight: 600;
+  padding: 6px 4px;
+  border-bottom: 1px solid #ecf0f1;
+}
+
+.dash-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #f5f6fa;
 }
 
 .report-button {
