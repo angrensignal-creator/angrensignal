@@ -12,6 +12,8 @@ const ANGREN_CENTER = [41.015, 70.14];
 const ACTIVE_STATUSES = ["unconfirmed", "confirmed"];
 const REFRESH_INTERVAL_MS = 30_000;
 const BOT_URL = "https://t.me/angrensignal_bot";
+const EXPIRE_HOURS = 3;
+const TIMELINE_WINDOW_HOURS = 24;
 
 function buildIcon(category, status) {
   const info = CATEGORIES[category] ?? CATEGORIES.other;
@@ -44,12 +46,29 @@ function formatClock(date) {
   return date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 }
 
+function statusAt(report, atDate) {
+  const created = new Date(report.created_at);
+  if (created > atDate) return null;
+
+  const resolvedAt = report.resolved_at ? new Date(report.resolved_at) : null;
+  if (resolvedAt && resolvedAt <= atDate) return null;
+
+  const ageHours = (atDate - created) / 36e5;
+  if (ageHours >= EXPIRE_HOURS) return null;
+
+  const confirmedAt = report.confirmed_at ? new Date(report.confirmed_at) : null;
+  return confirmedAt && confirmedAt <= atDate ? "confirmed" : "unconfirmed";
+}
+
 export default function App() {
   const [reports, setReports] = useState([]);
   const [category, setCategory] = useState("all");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [faqOpen, setFaqOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [timelineReports, setTimelineReports] = useState([]);
+  const [scrubHours, setScrubHours] = useState(0);
 
   async function loadReports() {
     const { data, error } = await supabase
@@ -72,10 +91,45 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  const filteredReports = useMemo(() => {
+  useEffect(() => {
+    if (!timelineOpen) return;
+    async function loadTimeline() {
+      const since = new Date();
+      since.setHours(since.getHours() - TIMELINE_WINDOW_HOURS);
+      const { data, error } = await supabase
+        .from("reports")
+        .select("*")
+        .gte("created_at", since.toISOString())
+        .order("created_at", { ascending: false });
+      if (!error) setTimelineReports(data ?? []);
+    }
+    loadTimeline();
+  }, [timelineOpen]);
+
+  const scrubTime = useMemo(() => {
+    const t = new Date();
+    t.setMinutes(t.getMinutes() - scrubHours * 60);
+    return t;
+  }, [scrubHours]);
+
+  const timelineVisible = useMemo(() => {
+    if (!timelineOpen) return [];
+    return timelineReports
+      .map((r) => ({ ...r, status: statusAt(r, scrubTime) }))
+      .filter((r) => r.status !== null);
+  }, [timelineOpen, timelineReports, scrubTime]);
+
+  const liveFilteredReports = useMemo(() => {
     if (category === "all") return reports;
     return reports.filter((r) => r.category === category);
   }, [reports, category]);
+
+  const filteredReports = useMemo(() => {
+    const source = timelineOpen ? timelineVisible : liveFilteredReports;
+    if (!timelineOpen) return source;
+    if (category === "all") return source;
+    return source.filter((r) => r.category === category);
+  }, [timelineOpen, timelineVisible, liveFilteredReports, category]);
 
   const confirmedCount = useMemo(
     () => reports.filter((r) => r.status === "confirmed").length,
@@ -96,6 +150,15 @@ export default function App() {
           <button className="info-card-faq" onClick={() => setDashboardOpen(true)}>
             Статистика
           </button>
+          <button
+            className="info-card-faq"
+            onClick={() => {
+              setScrubHours(0);
+              setTimelineOpen((v) => !v);
+            }}
+          >
+            {timelineOpen ? "Закрыть таймлайн" : "Таймлайн"}
+          </button>
           <button className="info-card-faq" onClick={() => setFaqOpen(true)}>
             Вопросы и ответы
           </button>
@@ -112,14 +175,37 @@ export default function App() {
         </select>
       </div>
 
-      <a
-        className="report-button"
-        href={`${BOT_URL}?start=report`}
-        target="_blank"
-        rel="noreferrer"
-      >
-        ⚠️ Сообщить о проблеме
-      </a>
+      {!timelineOpen && (
+        <a
+          className="report-button"
+          href={`${BOT_URL}?start=report`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          ⚠️ Сообщить о проблеме
+        </a>
+      )}
+
+      {timelineOpen && (
+        <div className="timeline-bar">
+          <div className="timeline-label">
+            {scrubHours === 0 ? "Сейчас (live)" : `${formatClock(scrubTime)} · ${scrubHours} ч назад`}
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={TIMELINE_WINDOW_HOURS}
+            step={0.5}
+            value={scrubHours}
+            onChange={(e) => setScrubHours(Number(e.target.value))}
+            className="timeline-slider"
+          />
+          <div className="timeline-scale">
+            <span>-{TIMELINE_WINDOW_HOURS} ч</span>
+            <span>сейчас</span>
+          </div>
+        </div>
+      )}
 
       {faqOpen && <Faq onClose={() => setFaqOpen(false)} />}
       {dashboardOpen && <Dashboard onClose={() => setDashboardOpen(false)} />}
