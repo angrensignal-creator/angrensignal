@@ -1,7 +1,7 @@
 import logging
 
 from aiogram import F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
@@ -26,7 +26,7 @@ class ReportFlow(StatesGroup):
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message, state: FSMContext) -> None:
+async def cmd_start(message: Message, state: FSMContext, command: CommandObject) -> None:
     await state.clear()
     await message.answer(
         "Привет! Это бот AngrenSignal — здесь можно сообщить о коммунальной проблеме "
@@ -35,6 +35,9 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         "или «✅ Решено», если ваша проблема уже устранена.",
         reply_markup=main_menu_keyboard(),
     )
+
+    if command.args == "report":
+        await start_report(message, state)
 
 
 @router.message(F.text == REPORT_BUTTON_TEXT)

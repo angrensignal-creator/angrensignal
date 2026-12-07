@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 
 import { CATEGORIES, CATEGORY_OPTIONS } from "./categories";
+import Faq from "./Faq";
 import { supabase } from "./supabaseClient";
 
 const ANGREN_CENTER = [40.9, 70.144];
 const ACTIVE_STATUSES = ["unconfirmed", "confirmed"];
 const REFRESH_INTERVAL_MS = 30_000;
+const BOT_URL = "https://t.me/angrensignal_bot";
 
 function buildIcon(category, status) {
   const info = CATEGORIES[category] ?? CATEGORIES.other;
@@ -37,9 +39,15 @@ function formatTime(iso) {
   });
 }
 
+function formatClock(date) {
+  return date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+}
+
 export default function App() {
   const [reports, setReports] = useState([]);
   const [category, setCategory] = useState("all");
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [faqOpen, setFaqOpen] = useState(false);
 
   async function loadReports() {
     const { data, error } = await supabase
@@ -53,6 +61,7 @@ export default function App() {
       return;
     }
     setReports(data ?? []);
+    setLastUpdated(new Date());
   }
 
   useEffect(() => {
@@ -66,8 +75,26 @@ export default function App() {
     return reports.filter((r) => r.category === category);
   }, [reports, category]);
 
+  const confirmedCount = useMemo(
+    () => reports.filter((r) => r.status === "confirmed").length,
+    [reports],
+  );
+
   return (
     <div style={{ position: "relative", height: "100vh", width: "100vw" }}>
+      <div className="info-card">
+        <div className="info-card-title">AngrenSignal</div>
+        <div className="info-card-stats">
+          {reports.length} сообщений · {confirmedCount} подтв.
+        </div>
+        {lastUpdated && (
+          <div className="info-card-updated">Обновлено в {formatClock(lastUpdated)}</div>
+        )}
+        <button className="info-card-faq" onClick={() => setFaqOpen(true)}>
+          Вопросы и ответы
+        </button>
+      </div>
+
       <div className="filter-bar">
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORY_OPTIONS.map((opt) => (
@@ -77,6 +104,17 @@ export default function App() {
           ))}
         </select>
       </div>
+
+      <a
+        className="report-button"
+        href={`${BOT_URL}?start=report`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        ⚠️ Сообщить о проблеме
+      </a>
+
+      {faqOpen && <Faq onClose={() => setFaqOpen(false)} />}
 
       <MapContainer
         center={ANGREN_CENTER}
