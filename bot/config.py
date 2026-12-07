@@ -26,6 +26,13 @@ MAP_URL = "https://angrensignal.vercel.app"
 # или числовой id "-100..."). Если не задан — автопостинг просто не выполняется.
 CHANNEL_ID = os.environ.get("CHANNEL_ID", "")
 
+# Telegram user_id администраторов, которым разрешена команда /register_source
+# (регистрация официальных каналов/групп ЖКХ как источников объявлений).
+# Узнать свой id можно у @userinfobot.
+ADMIN_USER_IDS = {
+    int(uid) for uid in os.environ.get("ADMIN_USER_IDS", "").split(",") if uid.strip()
+}
+
 CATEGORIES = {
     "light": "💡 Свет",
     "water": "💧 Вода",

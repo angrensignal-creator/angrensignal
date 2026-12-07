@@ -1,13 +1,16 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 
+import Announcements from "./Announcements.jsx";
 import App from "./App.jsx";
 import Dashboard from "./Dashboard.jsx";
 import "./index.css";
 
 function Root() {
-  const isDashboard = window.location.pathname.replace(/\/+$/, "") === "/dashboard";
-  return isDashboard ? <Dashboard page /> : <App />;
+  const path = window.location.pathname.replace(/\/+$/, "");
+  if (path === "/dashboard") return <Dashboard page />;
+  if (path === "/announcements") return <Announcements />;
+  return <App />;
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(

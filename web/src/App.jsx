@@ -155,6 +155,9 @@ export default function App() {
           <a className="info-card-faq" href="/dashboard">
             Статистика
           </a>
+          <a className="info-card-faq" href="/announcements">
+            Объявления
+          </a>
           <button
             className="info-card-faq"
             onClick={() => {

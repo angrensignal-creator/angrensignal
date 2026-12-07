@@ -194,6 +194,32 @@ def get_user_stats(user_id: int) -> dict:
     return {"total": total, "confirmed": confirmed}
 
 
+def register_source_channel(chat_id: int, label: str) -> dict:
+    """Регистрирует канал/группу как официальный источник объявлений ЖКХ."""
+    res = (
+        supabase.table("source_channels")
+        .upsert({"chat_id": chat_id, "label": label}, on_conflict="chat_id")
+        .execute()
+    )
+    return res.data[0]
+
+
+def get_source_channel(chat_id: int) -> dict | None:
+    res = (
+        supabase.table("source_channels").select("*").eq("chat_id", chat_id).execute()
+    )
+    return res.data[0] if res.data else None
+
+
+def create_announcement(source_label: str, text: str) -> dict:
+    res = (
+        supabase.table("announcements")
+        .insert({"source_label": source_label, "text": text})
+        .execute()
+    )
+    return res.data[0]
+
+
 def resolve_last_report(user_id: int) -> dict | None:
     active = get_active_report_for_user(user_id)
     if active is None:

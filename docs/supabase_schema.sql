@@ -52,3 +52,33 @@ alter table subscriptions enable row level security;
 -- но поле уже нужно для UI карты).
 alter table reports add column if not exists source text not null default 'bot'
   check (source in ('bot', 'channel'));
+
+-- Миграция: официальные источники (каналы/группы ЖКХ) и их объявления.
+-- Регистрация источника делается командой бота /register_source (см. bot/handlers.py),
+-- после чего каждое новое сообщение из этого чата сохраняется как объявление —
+-- без привязки к карте (пересылается "как есть", без геопарсинга).
+
+create table if not exists source_channels (
+  id bigint generated always as identity primary key,
+  chat_id bigint not null unique,
+  label text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table source_channels enable row level security;
+-- Нет публичных policy — таблица доступна только боту через service_role ключ.
+
+create table if not exists announcements (
+  id bigint generated always as identity primary key,
+  source_label text not null,
+  text text not null,
+  posted_at timestamptz not null default now()
+);
+
+create index if not exists announcements_posted_at_idx on announcements (posted_at);
+
+alter table announcements enable row level security;
+
+create policy "Public read access" on announcements
+  for select
+  using (true);

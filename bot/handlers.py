@@ -7,7 +7,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 import db
-from config import CATEGORIES, SUBSCRIPTION_RADIUS_METERS
+from config import ADMIN_USER_IDS, CATEGORIES, SUBSCRIPTION_RADIUS_METERS
 from keyboards import (
     NOTIFY_BUTTON_TEXT,
     REPORT_BUTTON_TEXT,
@@ -137,6 +137,56 @@ async def cmd_mystats(message: Message) -> None:
     )
 
 
+@router.message(Command("register_source"))
+async def register_source(message: Message, command: CommandObject) -> None:
+    """Регистрирует текущую группу (или канал, если команда — ответ на пересланный
+    из него пост) как официальный источник объявлений ЖКХ. Доступно только админам."""
+    if message.from_user is None or message.from_user.id not in ADMIN_USER_IDS:
+        return
+
+    if not command.args:
+        await message.answer(
+            "Использование:\n"
+            "— внутри группы-источника: /register_source <метка> (например «Свет»);\n"
+            "— для канала: перешлите боту (в личку) пост из канала, затем ответьте "
+            "на пересланное сообщение командой /register_source <метка>."
+        )
+        return
+
+    label = command.args.strip()
+
+    if message.chat.type in ("group", "supergroup"):
+        db.register_source_channel(message.chat.id, label)
+        await message.answer(
+            f"Готово! Группа «{message.chat.title}» зарегистрирована как источник "
+            f"«{label}». Новые сообщения отсюда будут попадать в «Официальные "
+            "объявления» на сайте."
+        )
+        return
+
+    if message.chat.type == "private":
+        origin = (
+            message.reply_to_message.forward_origin if message.reply_to_message else None
+        )
+        if origin is None or origin.type != "channel":
+            await message.answer(
+                "Ответьте этой командой на пересланный боту пост из нужного канала."
+            )
+            return
+        db.register_source_channel(origin.chat.id, label)
+        await message.answer(
+            f"Готово! Канал «{origin.chat.title}» зарегистрирован как источник "
+            f"«{label}». Новые посты оттуда будут попадать в «Официальные "
+            "объявления» на сайте."
+        )
+        return
+
+    await message.answer(
+        "Эту команду нужно использовать внутри группы-источника или в личных "
+        "сообщениях с ботом (ответом на пересланный пост из канала)."
+    )
+
+
 @router.message(ReportFlow.waiting_location)
 async def waiting_location_wrong_input(message: Message) -> None:
     await message.answer(
@@ -223,3 +273,28 @@ async def waiting_notify_location_wrong_input(message: Message) -> None:
     await message.answer(
         "Пожалуйста, отправьте геолокацию с помощью кнопки «📍 Отправить геолокацию»."
     )
+
+
+@router.channel_post()
+async def capture_channel_post(message: Message) -> None:
+    """Сохраняет посты из зарегистрированных официальных каналов ЖКХ как
+    объявления для сайта (без привязки к карте — текст публикуется как есть)."""
+    source = db.get_source_channel(message.chat.id)
+    if not source:
+        return
+    text = message.text or message.caption
+    if not text:
+        return
+    db.create_announcement(source["label"], text)
+
+
+@router.message(F.chat.type.in_({"group", "supergroup"}))
+async def capture_group_message(message: Message) -> None:
+    """То же самое для зарегистрированных групп-источников."""
+    source = db.get_source_channel(message.chat.id)
+    if not source:
+        return
+    text = message.text or message.caption
+    if not text:
+        return
+    db.create_announcement(source["label"], text)
