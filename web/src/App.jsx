@@ -6,6 +6,7 @@ import { MapContainer, Marker, Popup, TileLayer, ZoomControl } from "react-leafl
 import { CATEGORIES, CATEGORY_OPTIONS } from "./categories";
 import { DISTRICT_OPTIONS, nearestDistrict } from "./districts";
 import Faq from "./Faq";
+import PartnerAd from "./PartnerAd";
 import { supabase } from "./supabaseClient";
 import Weather from "./Weather";
 
@@ -219,6 +220,7 @@ export default function App() {
       )}
 
       <Weather />
+      <PartnerAd />
 
       <div className="legend">
         <div className="legend-item">

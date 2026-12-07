@@ -73,6 +73,49 @@ body,
   font-size: 18px;
 }
 
+.partner-ad {
+  position: absolute;
+  top: 54px;
+  right: 12px;
+  z-index: 1000;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  padding: 6px 26px 6px 10px;
+  font-size: 12px;
+  color: #2c3e50;
+  max-width: 180px;
+  box-sizing: border-box;
+}
+
+.partner-ad-link {
+  color: #2c3e50;
+  text-decoration: none;
+}
+
+.partner-ad-close {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  background: none;
+  border: none;
+  font-size: 12px;
+  line-height: 1;
+  color: #999;
+  cursor: pointer;
+  padding: 2px;
+}
+
+@media (max-width: 480px) {
+  .partner-ad {
+    /* На узких экранах .filter-bar переносится в два ряда и может доходить
+       почти до y=90px — опускаем блок ниже, чтобы не перекрывались. */
+    top: 100px;
+    max-width: 150px;
+    font-size: 11px;
+  }
+}
+
 .legend {
   position: absolute;
   bottom: 20px;
