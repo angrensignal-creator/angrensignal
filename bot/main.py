@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import socket
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -16,6 +17,18 @@ from handlers import router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Render иногда отдаёт контейнеру нерабочий исходящий IPv6, из-за чего TLS-рукопожатия
+# к api.telegram.org рвутся со странной SSL-ошибкой. Принудительно резолвим только IPv4
+# на уровне сокетов — это чинит проблему независимо от деталей реализации aiohttp.
+_original_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_only_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    return _original_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+
+socket.getaddrinfo = _ipv4_only_getaddrinfo
 
 NETWORK_RETRY_ATTEMPTS = 3
 
