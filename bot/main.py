@@ -1,8 +1,10 @@
+import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -15,16 +17,53 @@ from handlers import router
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+WEBHOOK_SET_RETRIES = 5
+
+
+async def _set_webhook_with_retries(bot: Bot) -> None:
+    target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
+    delay = 1
+    for attempt in range(1, WEBHOOK_SET_RETRIES + 1):
+        try:
+            await bot.set_webhook(target)
+            logger.info("Webhook установлен: %s", target)
+            return
+        except (TelegramAPIError, OSError) as exc:
+            logger.warning(
+                "Не удалось установить webhook (попытка %s/%s): %s",
+                attempt,
+                WEBHOOK_SET_RETRIES,
+                exc,
+            )
+            if attempt < WEBHOOK_SET_RETRIES:
+                await asyncio.sleep(delay)
+                delay *= 2
+    logger.error("Webhook так и не установлен после %s попыток", WEBHOOK_SET_RETRIES)
+
 
 async def on_startup(bot: Bot) -> None:
     if WEBHOOK_URL:
-        await bot.set_webhook(f"{WEBHOOK_URL}{WEBHOOK_PATH}")
-        logger.info("Webhook установлен: %s%s", WEBHOOK_URL, WEBHOOK_PATH)
+        await _set_webhook_with_retries(bot)
     else:
         logger.warning(
             "WEBHOOK_URL не задан — бот не получит сообщения. "
             "На Render он подставляется автоматически (RENDER_EXTERNAL_URL)."
         )
+
+
+async def ensure_webhook(bot: Bot) -> None:
+    """Подстраховка: если вебхук слетел (например, из-за сетевого сбоя при старте),
+    периодически проверяем и переустанавливаем его."""
+    if not WEBHOOK_URL:
+        return
+    try:
+        info = await bot.get_webhook_info()
+        target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
+        if info.url != target:
+            logger.warning("Webhook не совпадает с ожидаемым, переустанавливаю")
+            await _set_webhook_with_retries(bot)
+    except TelegramAPIError:
+        logger.exception("Не удалось проверить статус webhook")
 
 
 async def on_shutdown(bot: Bot) -> None:
@@ -45,6 +84,7 @@ def main() -> None:
     scheduler = AsyncIOScheduler()
     scheduler.add_job(db.expire_old_reports, "interval", minutes=5)
     scheduler.add_job(notify.check_and_notify, "interval", seconds=60, args=[bot])
+    scheduler.add_job(ensure_webhook, "interval", minutes=5, args=[bot])
     scheduler.start()
 
     app = web.Application()
