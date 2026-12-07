@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { CATEGORIES } from "./categories";
+import { DISTRICT_OPTIONS, nearestDistrict } from "./districts";
 import { supabase } from "./supabaseClient";
 
 const ACTIVE_STATUSES = ["unconfirmed", "confirmed"];
@@ -33,8 +34,9 @@ function dayIndex(date) {
   return (jsDay + 6) % 7;
 }
 
-export default function Dashboard({ onClose }) {
+export default function Dashboard({ onClose, page = false }) {
   const [period, setPeriod] = useState("week");
+  const [district, setDistrict] = useState("all");
   const [allReports, setAllReports] = useState([]);
   const [activeNow, setActiveNow] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,7 @@ export default function Dashboard({ onClose }) {
       const [periodRes, activeRes] = await Promise.all([
         supabase
           .from("reports")
-          .select("category,status,created_at,resolved_at")
+          .select("category,status,created_at,resolved_at,latitude,longitude")
           .gte("created_at", since.toISOString()),
         supabase.from("reports").select("id", { count: "exact", head: true }).in(
           "status",
@@ -75,8 +77,14 @@ export default function Dashboard({ onClose }) {
 
   const reportsInPeriod = useMemo(() => {
     const cutoff = Date.now() - periodDays * 24 * 60 * 60 * 1000;
-    return allReports.filter((r) => new Date(r.created_at).getTime() >= cutoff);
-  }, [allReports, periodDays]);
+    return allReports.filter((r) => {
+      if (new Date(r.created_at).getTime() < cutoff) return false;
+      if (district !== "all" && nearestDistrict(r.latitude, r.longitude) !== district) {
+        return false;
+      }
+      return true;
+    });
+  }, [allReports, periodDays, district]);
 
   const typicalDurationMinutes = useMemo(() => {
     const durations = reportsInPeriod
@@ -121,17 +129,22 @@ export default function Dashboard({ onClose }) {
     return { grid, max };
   }, [reportsInPeriod]);
 
-  return (
-    <div className="faq-overlay" onClick={onClose}>
-      <div className="faq-modal dashboard-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="faq-header">
-          <h2>Статистика</h2>
+  const content = (
+    <>
+      <div className="faq-header">
+        <h2>Статистика</h2>
+        {page ? (
+          <a className="faq-close" href="/" aria-label="Назад к карте">
+            ← Карта
+          </a>
+        ) : (
           <button className="faq-close" onClick={onClose} aria-label="Закрыть">
             ✕
           </button>
-        </div>
+        )}
+      </div>
 
-        {loading ? (
+      {loading ? (
           <p>Загрузка…</p>
         ) : (
           <>
@@ -162,6 +175,21 @@ export default function Dashboard({ onClose }) {
                   {p.label}
                 </button>
               ))}
+            </div>
+
+            <div className="dash-district-filter">
+              <label htmlFor="dash-district">Район:</label>
+              <select
+                id="dash-district"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+              >
+                {DISTRICT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <h3 className="dash-section-title">Когда сообщают чаще</h3>
@@ -221,6 +249,17 @@ export default function Dashboard({ onClose }) {
             </table>
           </>
         )}
+    </>
+  );
+
+  if (page) {
+    return <div className="dashboard-page">{content}</div>;
+  }
+
+  return (
+    <div className="faq-overlay" onClick={onClose}>
+      <div className="faq-modal dashboard-modal" onClick={(e) => e.stopPropagation()}>
+        {content}
       </div>
     </div>
   );

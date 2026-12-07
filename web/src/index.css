@@ -18,6 +18,11 @@ body,
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   padding: 6px 10px;
+  display: flex;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .filter-bar select {
@@ -42,6 +47,68 @@ body,
   font-weight: 600;
 }
 
+.popup-status-channel {
+  color: #8e44ad;
+  font-weight: 600;
+}
+
+.weather-widget {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.weather-icon {
+  font-size: 18px;
+}
+
+.legend {
+  position: absolute;
+  bottom: 20px;
+  left: 12px;
+  z-index: 1000;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  padding: 8px 10px;
+  font-size: 11px;
+  color: #2c3e50;
+  max-width: 160px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+@media (max-width: 480px) {
+  .legend {
+    bottom: 86px;
+    max-width: 150px;
+  }
+}
+
 .info-card {
   position: absolute;
   top: 12px;
@@ -51,7 +118,8 @@ body,
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   padding: 10px 14px;
-  max-width: 220px;
+  max-width: min(220px, calc(100vw - 24px));
+  box-sizing: border-box;
   font-size: 13px;
 }
 
@@ -94,18 +162,42 @@ body,
   max-width: 640px;
 }
 
+.dashboard-page {
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 24px 60px;
+  box-sizing: border-box;
+}
+
+.dash-district-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.dash-district-filter select {
+  font-size: 13px;
+  padding: 4px 6px;
+}
+
 .dash-top-stats {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 16px 0;
 }
 
 .dash-stat {
-  flex: 1;
+  flex: 1 1 100px;
+  min-width: 100px;
   text-align: center;
   background: #f5f6fa;
   border-radius: 8px;
   padding: 10px 6px;
+  box-sizing: border-box;
 }
 
 .dash-stat-value {

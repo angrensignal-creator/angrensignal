@@ -1,12 +1,13 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useState } from "react";
-import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
+import { MapContainer, Marker, Popup, TileLayer, ZoomControl } from "react-leaflet";
 
 import { CATEGORIES, CATEGORY_OPTIONS } from "./categories";
-import Dashboard from "./Dashboard";
+import { DISTRICT_OPTIONS, nearestDistrict } from "./districts";
 import Faq from "./Faq";
 import { supabase } from "./supabaseClient";
+import Weather from "./Weather";
 
 const ANGREN_CENTER = [41.015, 70.14];
 const ACTIVE_STATUSES = ["unconfirmed", "confirmed"];
@@ -15,9 +16,10 @@ const BOT_URL = "https://t.me/angrensignal_bot";
 const EXPIRE_HOURS = 3;
 const TIMELINE_WINDOW_HOURS = 24;
 
-function buildIcon(category, status) {
+function buildIcon(category, status, source) {
   const info = CATEGORIES[category] ?? CATEGORIES.other;
-  const backgroundColor = status === "confirmed" ? "#e74c3c" : "#95a5a6";
+  let backgroundColor = status === "confirmed" ? "#e74c3c" : "#95a5a6";
+  if (source === "channel") backgroundColor = "#8e44ad";
 
   return L.divIcon({
     className: "angrensignal-marker",
@@ -63,9 +65,9 @@ function statusAt(report, atDate) {
 export default function App() {
   const [reports, setReports] = useState([]);
   const [category, setCategory] = useState("all");
+  const [district, setDistrict] = useState("all");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [faqOpen, setFaqOpen] = useState(false);
-  const [dashboardOpen, setDashboardOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [timelineReports, setTimelineReports] = useState([]);
   const [scrubHours, setScrubHours] = useState(0);
@@ -119,17 +121,19 @@ export default function App() {
       .filter((r) => r.status !== null);
   }, [timelineOpen, timelineReports, scrubTime]);
 
-  const liveFilteredReports = useMemo(() => {
-    if (category === "all") return reports;
-    return reports.filter((r) => r.category === category);
-  }, [reports, category]);
+  const applyFilters = (list) =>
+    list.filter((r) => {
+      if (category !== "all" && r.category !== category) return false;
+      if (district !== "all" && nearestDistrict(r.latitude, r.longitude) !== district) {
+        return false;
+      }
+      return true;
+    });
 
   const filteredReports = useMemo(() => {
-    const source = timelineOpen ? timelineVisible : liveFilteredReports;
-    if (!timelineOpen) return source;
-    if (category === "all") return source;
-    return source.filter((r) => r.category === category);
-  }, [timelineOpen, timelineVisible, liveFilteredReports, category]);
+    const source = timelineOpen ? timelineVisible : reports;
+    return applyFilters(source);
+  }, [timelineOpen, timelineVisible, reports, category, district]);
 
   const confirmedCount = useMemo(
     () => reports.filter((r) => r.status === "confirmed").length,
@@ -147,9 +151,9 @@ export default function App() {
           <div className="info-card-updated">Обновлено в {formatClock(lastUpdated)}</div>
         )}
         <div className="info-card-links">
-          <button className="info-card-faq" onClick={() => setDashboardOpen(true)}>
+          <a className="info-card-faq" href="/dashboard">
             Статистика
-          </button>
+          </a>
           <button
             className="info-card-faq"
             onClick={() => {
@@ -168,6 +172,13 @@ export default function App() {
       <div className="filter-bar">
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORY_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <select value={district} onChange={(e) => setDistrict(e.target.value)}>
+          {DISTRICT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
@@ -207,14 +218,32 @@ export default function App() {
         </div>
       )}
 
+      <Weather />
+
+      <div className="legend">
+        <div className="legend-item">
+          <span className="legend-dot" style={{ background: "#e74c3c" }} />
+          Подтверждено соседями
+        </div>
+        <div className="legend-item">
+          <span className="legend-dot" style={{ background: "#95a5a6" }} />
+          Не подтверждено
+        </div>
+        <div className="legend-item">
+          <span className="legend-dot" style={{ background: "#8e44ad" }} />
+          Из паблика/канала ЖКХ
+        </div>
+      </div>
+
       {faqOpen && <Faq onClose={() => setFaqOpen(false)} />}
-      {dashboardOpen && <Dashboard onClose={() => setDashboardOpen(false)} />}
 
       <MapContainer
         center={ANGREN_CENTER}
         zoom={13}
+        zoomControl={false}
         style={{ height: "100%", width: "100%" }}
       >
+        <ZoomControl position="bottomright" />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -226,7 +255,7 @@ export default function App() {
             <Marker
               key={report.id}
               position={[report.latitude, report.longitude]}
-              icon={buildIcon(report.category, report.status)}
+              icon={buildIcon(report.category, report.status, report.source)}
             >
               <Popup>
                 <div className="popup-content">
@@ -236,17 +265,21 @@ export default function App() {
                     </b>
                   </div>
                   <div>Сообщено: {formatTime(report.created_at)}</div>
-                  <div
-                    className={
-                      report.status === "confirmed"
-                        ? "popup-status-confirmed"
-                        : "popup-status-unconfirmed"
-                    }
-                  >
-                    {report.status === "confirmed"
-                      ? "Подтверждено соседями"
-                      : "Пока не подтверждено"}
-                  </div>
+                  {report.source === "channel" ? (
+                    <div className="popup-status-channel">Из паблика/канала ЖКХ</div>
+                  ) : (
+                    <div
+                      className={
+                        report.status === "confirmed"
+                          ? "popup-status-confirmed"
+                          : "popup-status-unconfirmed"
+                      }
+                    >
+                      {report.status === "confirmed"
+                        ? "Подтверждено соседями"
+                        : "Пока не подтверждено"}
+                    </div>
+                  )}
                 </div>
               </Popup>
             </Marker>

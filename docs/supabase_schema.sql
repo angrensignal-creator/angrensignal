@@ -46,3 +46,9 @@ create index if not exists subscriptions_user_id_idx on subscriptions (user_id);
 
 alter table subscriptions enable row level security;
 -- Нет публичных policy — таблица доступна только боту через service_role ключ.
+
+-- Миграция: второй источник данных — репорты, пришедшие не от пользователя бота,
+-- а распарсенные из паблик-каналов коммунальных служб (ещё не реализован парсер,
+-- но поле уже нужно для UI карты).
+alter table reports add column if not exists source text not null default 'bot'
+  check (source in ('bot', 'channel'));
