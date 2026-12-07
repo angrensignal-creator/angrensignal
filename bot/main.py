@@ -4,7 +4,7 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -17,33 +17,36 @@ from handlers import router
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-WEBHOOK_SET_RETRIES = 5
+NETWORK_RETRY_ATTEMPTS = 3
 
 
-async def _set_webhook_with_retries(bot: Bot) -> None:
-    target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
-    delay = 1
-    for attempt in range(1, WEBHOOK_SET_RETRIES + 1):
+async def retry_network_errors(make_request, bot, method):
+    """Сессия бота иногда получает SSL-ошибку на первом запросе после простоя
+    бесплатного инстанса Render (переиспользование протухшего TLS-соединения).
+    Повторяем запрос ещё пару раз, прежде чем сдаться."""
+    last_exc: Exception | None = None
+    for attempt in range(1, NETWORK_RETRY_ATTEMPTS + 1):
         try:
-            await bot.set_webhook(target)
-            logger.info("Webhook установлен: %s", target)
-            return
-        except (TelegramAPIError, OSError) as exc:
+            return await make_request(bot, method)
+        except TelegramNetworkError as exc:
+            last_exc = exc
             logger.warning(
-                "Не удалось установить webhook (попытка %s/%s): %s",
+                "Сетевая ошибка Telegram API (попытка %s/%s, %s): %s",
                 attempt,
-                WEBHOOK_SET_RETRIES,
+                NETWORK_RETRY_ATTEMPTS,
+                type(method).__name__,
                 exc,
             )
-            if attempt < WEBHOOK_SET_RETRIES:
-                await asyncio.sleep(delay)
-                delay *= 2
-    logger.error("Webhook так и не установлен после %s попыток", WEBHOOK_SET_RETRIES)
+            if attempt < NETWORK_RETRY_ATTEMPTS:
+                await asyncio.sleep(1)
+    raise last_exc
 
 
 async def on_startup(bot: Bot) -> None:
     if WEBHOOK_URL:
-        await _set_webhook_with_retries(bot)
+        target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
+        await bot.set_webhook(target)
+        logger.info("Webhook установлен: %s", target)
     else:
         logger.warning(
             "WEBHOOK_URL не задан — бот не получит сообщения. "
@@ -52,8 +55,7 @@ async def on_startup(bot: Bot) -> None:
 
 
 async def ensure_webhook(bot: Bot) -> None:
-    """Подстраховка: если вебхук слетел (например, из-за сетевого сбоя при старте),
-    периодически проверяем и переустанавливаем его."""
+    """Подстраховка: если вебхук слетел, периодически проверяем и переустанавливаем его."""
     if not WEBHOOK_URL:
         return
     try:
@@ -61,7 +63,7 @@ async def ensure_webhook(bot: Bot) -> None:
         target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
         if info.url != target:
             logger.warning("Webhook не совпадает с ожидаемым, переустанавливаю")
-            await _set_webhook_with_retries(bot)
+            await bot.set_webhook(target)
     except TelegramAPIError:
         logger.exception("Не удалось проверить статус webhook")
 
@@ -76,6 +78,7 @@ async def health(request: web.Request) -> web.Response:
 
 def main() -> None:
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot.session.middleware()(retry_network_errors)
     dp = Dispatcher()
     dp.include_router(router)
     dp.startup.register(on_startup)
