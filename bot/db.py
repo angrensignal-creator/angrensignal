@@ -181,6 +181,19 @@ def mark_report_notified(report_id: int) -> None:
     supabase.table("reports").update({"notified": True}).eq("id", report_id).execute()
 
 
+def get_user_stats(user_id: int) -> dict:
+    """Сколько жалоб отправил пользователь и сколько из них были подтверждены."""
+    res = (
+        supabase.table("reports")
+        .select("id,confirmed_at")
+        .eq("user_id", user_id)
+        .execute()
+    )
+    total = len(res.data)
+    confirmed = sum(1 for r in res.data if r.get("confirmed_at"))
+    return {"total": total, "confirmed": confirmed}
+
+
 def resolve_last_report(user_id: int) -> dict | None:
     active = get_active_report_for_user(user_id)
     if active is None:

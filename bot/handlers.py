@@ -1,7 +1,7 @@
 import logging
 
 from aiogram import F, Router
-from aiogram.filters import CommandObject, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
@@ -16,6 +16,7 @@ from keyboards import (
     main_menu_keyboard,
     notify_status_keyboard,
     request_location_keyboard,
+    share_keyboard,
 )
 
 logger = logging.getLogger(__name__)
@@ -119,6 +120,21 @@ async def receive_location(message: Message, state: FSMContext) -> None:
         )
 
     await message.answer(text, reply_markup=main_menu_keyboard())
+    await message.answer(
+        "Чем быстрее соседи увидят и подтвердят жалобу, тем быстрее она попадёт "
+        "на карту как подтверждённая:",
+        reply_markup=share_keyboard(CATEGORIES[category]),
+    )
+
+
+@router.message(Command("mystats"))
+async def cmd_mystats(message: Message) -> None:
+    stats = db.get_user_stats(message.from_user.id)
+    await message.answer(
+        "📊 Ваша статистика:\n"
+        f"Отправлено жалоб: {stats['total']}\n"
+        f"Подтверждено соседями: {stats['confirmed']}"
+    )
 
 
 @router.message(ReportFlow.waiting_location)

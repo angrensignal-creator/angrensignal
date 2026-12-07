@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -5,7 +7,7 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
 )
 
-from config import CATEGORIES
+from config import CATEGORIES, MAP_URL
 
 REPORT_BUTTON_TEXT = "⚠️ Сообщить о проблеме"
 RESOLVE_BUTTON_TEXT = "✅ Решено"
@@ -37,6 +39,16 @@ def category_keyboard() -> InlineKeyboardMarkup:
         for key, label in CATEGORIES.items()
     ]
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def share_keyboard(category_label: str) -> InlineKeyboardMarkup:
+    share_text = (
+        f"В Ангрене сообщили о проблеме: {category_label}. "
+        "Посмотрите на карте AngrenSignal и подтвердите, если актуально:"
+    )
+    share_url = f"https://t.me/share/url?url={quote(MAP_URL, safe='')}&text={quote(share_text, safe='')}"
+    button = InlineKeyboardButton(text="📤 Поделиться с соседями", url=share_url)
+    return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
 def request_location_keyboard() -> ReplyKeyboardMarkup:

@@ -164,6 +164,9 @@ npm run dev
    (root dir `bot`, build `pip install -r requirements.txt`, start `python main.py`).
 3. В настройках сервиса → Environment добавить переменные: `BOT_TOKEN`, `SUPABASE_URL`,
    `SUPABASE_KEY` (значения — не в коде, только в настройках Render).
+4. Опционально: переменная `CHANNEL_ID` (username вида `@angrensignal` или числовой id
+   канала) — если задана, бот автоматически публикует в канал каждый подтверждённый
+   случай. Бота нужно добавить в канал администратором.
 
 ### Сайт — Vercel
 

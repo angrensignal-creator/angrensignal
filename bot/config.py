@@ -22,6 +22,10 @@ MIN_REPORT_INTERVAL_MINUTES = 5
 SUBSCRIPTION_RADIUS_METERS = 500
 MAP_URL = "https://angrensignal.vercel.app"
 
+# Telegram-канал для автопостинга подтверждённых случаев (например "@angrensignal"
+# или числовой id "-100..."). Если не задан — автопостинг просто не выполняется.
+CHANNEL_ID = os.environ.get("CHANNEL_ID", "")
+
 CATEGORIES = {
     "light": "💡 Свет",
     "water": "💧 Вода",
