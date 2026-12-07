@@ -73,9 +73,23 @@ async def on_startup(bot: Bot) -> None:
     # к реально работающему event loop aiohttp (а не к какому-то другому,
     # из-за чего периодические задачи могли вообще не выполняться).
     if not scheduler.running:
-        scheduler.add_job(db.expire_old_reports, "interval", minutes=5)
-        scheduler.add_job(notify.check_and_notify, "interval", seconds=60, args=[bot])
-        scheduler.add_job(ensure_webhook, "interval", seconds=60, args=[bot])
+        scheduler.add_job(
+            db.expire_old_reports, "interval", minutes=5, misfire_grace_time=30
+        )
+        scheduler.add_job(
+            notify.check_and_notify,
+            "interval",
+            seconds=60,
+            args=[bot],
+            misfire_grace_time=30,
+        )
+        scheduler.add_job(
+            ensure_webhook,
+            "interval",
+            seconds=60,
+            args=[bot],
+            misfire_grace_time=30,
+        )
         scheduler.start()
         logger.info("Планировщик запущен")
 
