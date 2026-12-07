@@ -58,7 +58,7 @@ async def retry_network_errors(make_request, bot, method):
 async def on_startup(bot: Bot) -> None:
     if WEBHOOK_URL:
         target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
-        await bot.set_webhook(target)
+        await bot.set_webhook(target, drop_pending_updates=True)
         logger.info("Webhook установлен: %s", target)
     else:
         logger.warning(
@@ -68,21 +68,22 @@ async def on_startup(bot: Bot) -> None:
 
 
 async def ensure_webhook(bot: Bot) -> None:
-    """Подстраховка: если вебхук слетел, периодически проверяем и переустанавливаем его."""
+    """Подстраховка: по неизвестной пока причине вебхук иногда отваливается сам по
+    себе без перезапуска контейнера — поэтому проверяем и переустанавливаем часто."""
     if not WEBHOOK_URL:
         return
     try:
         info = await bot.get_webhook_info()
         target = f"{WEBHOOK_URL}{WEBHOOK_PATH}"
         if info.url != target:
-            logger.warning("Webhook не совпадает с ожидаемым, переустанавливаю")
-            await bot.set_webhook(target)
+            logger.warning(
+                "Webhook не совпадает с ожидаемым (сейчас: %r, ожидалось: %r), переустанавливаю",
+                info.url,
+                target,
+            )
+            await bot.set_webhook(target, drop_pending_updates=True)
     except TelegramAPIError:
         logger.exception("Не удалось проверить статус webhook")
-
-
-async def on_shutdown(bot: Bot) -> None:
-    await bot.delete_webhook()
 
 
 async def health(request: web.Request) -> web.Response:
@@ -95,12 +96,11 @@ def main() -> None:
     dp = Dispatcher()
     dp.include_router(router)
     dp.startup.register(on_startup)
-    dp.shutdown.register(on_shutdown)
 
     scheduler = AsyncIOScheduler()
     scheduler.add_job(db.expire_old_reports, "interval", minutes=5)
     scheduler.add_job(notify.check_and_notify, "interval", seconds=60, args=[bot])
-    scheduler.add_job(ensure_webhook, "interval", minutes=5, args=[bot])
+    scheduler.add_job(ensure_webhook, "interval", seconds=60, args=[bot])
     scheduler.start()
 
     app = web.Application()
