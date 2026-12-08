@@ -7,6 +7,8 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 import db
+import geocode
+import translate
 from config import ADMIN_USER_IDS, CATEGORIES, SUBSCRIPTION_RADIUS_METERS
 from keyboards import (
     NOTIFY_BUTTON_TEXT,
@@ -309,17 +311,30 @@ async def waiting_notify_location_wrong_input(message: Message) -> None:
     )
 
 
+def _save_official_post(label: str, text: str) -> None:
+    """Общая обработка поста из официального источника: сохраняет в текстовую
+    ленту объявлений (с переводом на узбекский) и, если в тексте нашёлся
+    узнаваемый адрес, дополнительно кладёт точку на карту."""
+    text_uz = translate.translate_to_uz(text)
+    db.create_announcement(label, text, text_uz)
+
+    coords = geocode.geocode(text)
+    if coords is not None:
+        category = geocode.infer_category(label)
+        db.create_report_from_source(category, coords[0], coords[1])
+
+
 @router.channel_post()
 async def capture_channel_post(message: Message) -> None:
     """Сохраняет посты из зарегистрированных официальных каналов ЖКХ как
-    объявления для сайта (без привязки к карте — текст публикуется как есть)."""
+    объявления для сайта, с переводом и попыткой геокодинга в точку на карте."""
     source = db.get_source_channel(message.chat.id)
     if not source:
         return
     text = message.text or message.caption
     if not text:
         return
-    db.create_announcement(source["label"], text)
+    _save_official_post(source["label"], text)
 
 
 @router.message(F.chat.type.in_({"group", "supergroup"}))
@@ -331,4 +346,4 @@ async def capture_group_message(message: Message) -> None:
     text = message.text or message.caption
     if not text:
         return
-    db.create_announcement(source["label"], text)
+    _save_official_post(source["label"], text)

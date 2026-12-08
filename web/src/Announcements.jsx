@@ -53,7 +53,10 @@ export default function Announcements() {
               <span className="announcement-source">{item.source_label}</span>
               <span className="announcement-time">{formatTime(item.posted_at)}</span>
             </div>
-            <div className="announcement-text">{item.text}</div>
+            {item.text_uz && (
+              <div className="announcement-text announcement-text-uz">{item.text_uz}</div>
+            )}
+            <div className="announcement-text announcement-text-ru">{item.text}</div>
           </div>
         ))}
       </div>

@@ -14,6 +14,11 @@ SUPABASE_KEY = os.environ["SUPABASE_KEY"]
 
 PORT = int(os.environ.get("PORT", 8080))
 
+# Те же правила подтверждения совпадений, что и в bot/config.py — держим
+# в синхроне вручную, так как это отдельный деплой.
+CONFIRM_RADIUS_METERS = 300
+CONFIRM_WINDOW_MINUTES = 45
+
 # Жёсткий белый список источников. listen.py подписывается ТОЛЬКО на эти
 # чаты (через фильтр events.NewMessage(chats=...)) и никогда не обращается
 # к другим диалогам, контактам или сообщениям аккаунта. Это единственное

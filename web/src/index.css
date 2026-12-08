@@ -272,6 +272,12 @@ body,
   word-break: break-word;
 }
 
+.announcement-text-uz {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #ecf0f1;
+}
+
 .dash-district-filter {
   display: flex;
   align-items: center;

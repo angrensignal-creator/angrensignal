@@ -226,13 +226,47 @@ def get_source_channel(chat_id: int) -> dict | None:
     return res.data[0] if res.data else None
 
 
-def create_announcement(source_label: str, text: str) -> dict:
+def create_announcement(source_label: str, text: str, text_uz: str | None = None) -> dict:
     res = (
         supabase.table("announcements")
-        .insert({"source_label": source_label, "text": text})
+        .insert({"source_label": source_label, "text": text, "text_uz": text_uz})
         .execute()
     )
     return res.data[0]
+
+
+def create_report_from_source(category: str, latitude: float, longitude: float) -> dict:
+    """Публикует на карте точку от официального источника (не от пользователя
+    бота) — сразу статус confirmed, поскольку это официальное сообщение
+    коммунальной службы, а не краудсорсинг, требующий подтверждения соседями.
+    Заодно подтверждает совпадающие по категории/радиусу/времени репорты
+    обычных пользователей — аналогично модели svetanet.uz, где подтверждение
+    приходит либо от соседей, либо от официального канала."""
+    res = (
+        supabase.table("reports")
+        .insert(
+            {
+                "user_id": 0,
+                "category": category,
+                "latitude": latitude,
+                "longitude": longitude,
+                "status": "confirmed",
+                "source": "channel",
+                "confirmed_at": _utcnow().isoformat(),
+            }
+        )
+        .execute()
+    )
+    new_report = res.data[0]
+
+    matches = find_nearby_matches(category, latitude, longitude)
+    matches = [m for m in matches if m["id"] != new_report["id"]]
+    if matches:
+        supabase.table("reports").update(
+            {"status": "confirmed", "confirmed_at": _utcnow().isoformat()}
+        ).in_("id", [m["id"] for m in matches]).execute()
+
+    return new_report
 
 
 def resolve_report_by_id(user_id: int, report_id: int) -> dict | None:

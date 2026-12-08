@@ -20,30 +20,16 @@ import asyncio
 import logging
 
 from aiohttp import web
-from supabase import create_client
 from telethon import TelegramClient, events
 from telethon.sessions import StringSession
 
-from config import (
-    ALLOWED_SOURCES,
-    API_HASH,
-    API_ID,
-    PORT,
-    SESSION_STRING,
-    SUPABASE_KEY,
-    SUPABASE_URL,
-)
+import db
+import geocode
+import translate
+from config import ALLOWED_SOURCES, API_HASH, API_ID, PORT, SESSION_STRING
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-
-
-def save_announcement(source_label: str, text: str) -> None:
-    supabase.table("announcements").insert(
-        {"source_label": source_label, "text": text}
-    ).execute()
 
 
 async def run_userbot() -> None:
@@ -61,7 +47,15 @@ async def run_userbot() -> None:
         if not text:
             return
         label = ALLOWED_SOURCES[event.chat_id]
-        save_announcement(label, text)
+
+        text_uz = translate.translate_to_uz(text)
+        db.create_announcement(label, text, text_uz)
+
+        coords = geocode.geocode(text)
+        if coords is not None:
+            category = geocode.infer_category(label)
+            db.create_report_from_source(category, coords[0], coords[1])
+
         logger.info("Сохранено объявление из %s: %.60s", label, text)
 
     await client.start()

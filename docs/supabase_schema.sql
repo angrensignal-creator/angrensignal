@@ -82,3 +82,11 @@ alter table announcements enable row level security;
 create policy "Public read access" on announcements
   for select
   using (true);
+
+-- Миграция: двуязычные объявления (узбекский перевод рядом с оригиналом) и
+-- геопарсинг постов из официальных источников в точки на карте (bot/geocode.py,
+-- userbot/geocode.py). Перевод делается автоматически при сохранении поста —
+-- см. bot/translate.py; при сбое перевода text_uz остаётся пустым, и сайт
+-- показывает только оригинальный текст.
+
+alter table announcements add column if not exists text_uz text;
