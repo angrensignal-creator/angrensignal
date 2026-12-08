@@ -13,3 +13,22 @@ services:
         sync: false
       - key: SUPABASE_KEY
         sync: false
+
+  - type: web
+    name: angrensignal-userbot
+    runtime: python
+    plan: free
+    rootDir: userbot
+    buildCommand: pip install -r requirements.txt
+    startCommand: python listen.py
+    envVars:
+      - key: TELEGRAM_API_ID
+        sync: false
+      - key: TELEGRAM_API_HASH
+        sync: false
+      - key: USERBOT_SESSION
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false

@@ -1,9 +1,11 @@
 """Приближённое определение района Ангрена по координатам.
 
-Границы районов нигде официально не оцифрованы, поэтому используется
-ближайший геокодированный центр — то же приближение, что и на карте
-(см. web/src/districts.js). Список должен оставаться синхронизированным
-с веб-версией.
+Пересчитано на основе реальных точек OpenStreetMap (place=neighbourhood/
+suburb/quarter внутри границы города, relation 7774377), запрошено через
+Overpass API 2026-12-08 — пять зон, собранных по географической близости
+вокруг кластеров пронумерованных "кварталов" (mavze). Официальных границ
+махаллей в OSM нет, так что это не точное административное деление.
+Список должен оставаться синхронизированным с web/src/districts.js.
 """
 
 from math import asin, cos, radians, sin, sqrt
@@ -11,12 +13,11 @@ from math import asin, cos, radians, sin, sqrt
 EARTH_RADIUS_METERS = 6_371_000
 
 DISTRICTS = [
-    {"value": "center", "label": "Центр", "latitude": 41.0212, "longitude": 70.0795},
-    {"value": "geolog", "label": "Геолог", "latitude": 40.9873, "longitude": 70.0175},
-    {"value": "hakerman", "label": "Хакерман", "latitude": 40.9899, "longitude": 70.0863},
-    {"value": "dukent", "label": "Дукент", "latitude": 41.0298, "longitude": 70.0928},
-    {"value": "ikkital", "label": "Иккитал", "latitude": 41.005, "longitude": 70.033},
-    {"value": "saglam", "label": "Саглам", "latitude": 41.0111, "longitude": 70.0356},
+    {"value": "center", "label": "Центр (1-11 кв.)", "latitude": 41.011, "longitude": 70.085},
+    {"value": "southwest", "label": "Юго-запад (5-й массив)", "latitude": 41.002, "longitude": 70.063},
+    {"value": "east", "label": "Восток (18/19 кв.)", "latitude": 41.013, "longitude": 70.102},
+    {"value": "north", "label": "Север (13-14 кв.)", "latitude": 41.045, "longitude": 70.087},
+    {"value": "yangiobod", "label": "Янгиабад", "latitude": 41.0545, "longitude": 70.0836},
 ]
 
 

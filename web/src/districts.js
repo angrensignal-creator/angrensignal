@@ -1,13 +1,18 @@
-// Приблизительные центры районов/кварталов Ангрена (координаты из OpenStreetMap).
-// У нас нет официальных границ махаллей, поэтому репорт относится к ближайшему
-// по прямой центру — это грубое приближение, не точное деление по границам.
+// Районы Ангрена и их приблизительные центры. Пересчитано на основе реальных
+// точек OpenStreetMap (place=neighbourhood/suburb/quarter внутри границы
+// города, relation 7774377) — запрошено через Overpass API 2026-12-08.
+// Официальных границ махаллей в OSM нет, поэтому это пять зон, собранных
+// по географической близости вокруг кластеров пронумерованных "кварталов"
+// (mavze), а не точное административное деление. Старые названия из более
+// ранней версии (Геолог, Хакерман, Дукент, Иккитал, Саглам) не нашли
+// подтверждения в OSM-данных — возможно, это реальные разговорные названия,
+// которых просто нет в OpenStreetMap; стоит проверить по месту и поправить.
 export const DISTRICTS = [
-  { value: "center", label: "Центр", latitude: 41.0212, longitude: 70.0795 },
-  { value: "geolog", label: "Геолог", latitude: 40.9873, longitude: 70.0175 },
-  { value: "hakerman", label: "Хакерман", latitude: 40.9899, longitude: 70.0863 },
-  { value: "dukent", label: "Дукент", latitude: 41.0298, longitude: 70.0928 },
-  { value: "ikkital", label: "Иккитал", latitude: 41.005, longitude: 70.033 },
-  { value: "saglam", label: "Саглам", latitude: 41.0111, longitude: 70.0356 },
+  { value: "center", label: "Центр (1-11 кв.)", latitude: 41.011, longitude: 70.085 },
+  { value: "southwest", label: "Юго-запад (5-й массив)", latitude: 41.002, longitude: 70.063 },
+  { value: "east", label: "Восток (18/19 кв.)", latitude: 41.013, longitude: 70.102 },
+  { value: "north", label: "Север (13-14 кв.)", latitude: 41.045, longitude: 70.087 },
+  { value: "yangiobod", label: "Янгиабад", latitude: 41.0545, longitude: 70.0836 },
 ];
 
 export const DISTRICT_OPTIONS = [
