@@ -33,6 +33,19 @@ def notify_status_keyboard(has_subscription: bool) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
+def resolve_keyboard(reports: list[dict]) -> InlineKeyboardMarkup:
+    buttons = [
+        [
+            InlineKeyboardButton(
+                text=CATEGORIES.get(report["category"], report["category"]),
+                callback_data=f"resolve:{report['id']}",
+            )
+        ]
+        for report in reports
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
 def category_keyboard() -> InlineKeyboardMarkup:
     buttons = [
         [InlineKeyboardButton(text=label, callback_data=f"category:{key}")]

@@ -38,7 +38,8 @@ def expire_old_reports() -> None:
     ).lt("created_at", cutoff.isoformat()).execute()
 
 
-def get_active_report_for_user(user_id: int) -> dict | None:
+def get_active_reports_for_user(user_id: int) -> list[dict]:
+    """Все активные жалобы пользователя (по всем категориям), новые сначала."""
     expire_old_reports()
     res = (
         supabase.table("reports")
@@ -46,30 +47,44 @@ def get_active_report_for_user(user_id: int) -> dict | None:
         .eq("user_id", user_id)
         .in_("status", ACTIVE_STATUSES)
         .order("created_at", desc=True)
-        .limit(1)
         .execute()
     )
-    return res.data[0] if res.data else None
+    return res.data
 
 
-def get_last_report_for_user(user_id: int) -> dict | None:
-    res = (
+def get_active_report_for_user(user_id: int, category: str | None = None) -> dict | None:
+    """Активная жалоба пользователя. Если указана категория — только по ней
+    (разные категории не блокируют друг друга)."""
+    expire_old_reports()
+    query = (
         supabase.table("reports")
         .select("*")
         .eq("user_id", user_id)
-        .order("created_at", desc=True)
-        .limit(1)
-        .execute()
+        .in_("status", ACTIVE_STATUSES)
     )
+    if category is not None:
+        query = query.eq("category", category)
+    res = query.order("created_at", desc=True).limit(1).execute()
     return res.data[0] if res.data else None
 
 
-def can_create_report(user_id: int) -> tuple[bool, str | None]:
-    """Проверяет анти-спам правила. Возвращает (можно_ли, причина_отказа)."""
-    if get_active_report_for_user(user_id) is not None:
+def get_last_report_for_user(user_id: int, category: str | None = None) -> dict | None:
+    query = supabase.table("reports").select("*").eq("user_id", user_id)
+    if category is not None:
+        query = query.eq("category", category)
+    res = query.order("created_at", desc=True).limit(1).execute()
+    return res.data[0] if res.data else None
+
+
+def can_create_report(user_id: int, category: str) -> tuple[bool, str | None]:
+    """Проверяет анти-спам правила для конкретной категории. Жалоба по одной
+    категории (например «Газ») не блокирует создание жалобы по другой
+    («Свет»), так как это независимые коммунальные проблемы.
+    Возвращает (можно_ли, причина_отказа)."""
+    if get_active_report_for_user(user_id, category) is not None:
         return False, "active_exists"
 
-    last = get_last_report_for_user(user_id)
+    last = get_last_report_for_user(user_id, category)
     if last is not None:
         created_at = datetime.fromisoformat(last["created_at"])
         if _utcnow() - created_at < timedelta(minutes=MIN_REPORT_INTERVAL_MINUTES):
@@ -220,14 +235,14 @@ def create_announcement(source_label: str, text: str) -> dict:
     return res.data[0]
 
 
-def resolve_last_report(user_id: int) -> dict | None:
-    active = get_active_report_for_user(user_id)
-    if active is None:
-        return None
+def resolve_report_by_id(user_id: int, report_id: int) -> dict | None:
+    """Отмечает конкретную жалобу пользователя как решённую (проверяет
+    владельца, чтобы нельзя было закрыть чужую жалобу по id)."""
     res = (
         supabase.table("reports")
         .update({"status": "resolved", "resolved_at": _utcnow().isoformat()})
-        .eq("id", active["id"])
+        .eq("id", report_id)
+        .eq("user_id", user_id)
         .execute()
     )
     return res.data[0] if res.data else None

@@ -16,6 +16,7 @@ from keyboards import (
     main_menu_keyboard,
     notify_status_keyboard,
     request_location_keyboard,
+    resolve_keyboard,
     share_keyboard,
 )
 
@@ -30,6 +31,10 @@ class ReportFlow(StatesGroup):
 
 class NotifyFlow(StatesGroup):
     waiting_location = State()
+
+
+class ResolveFlow(StatesGroup):
+    choosing_report = State()
 
 
 @router.message(CommandStart())
@@ -49,23 +54,6 @@ async def cmd_start(message: Message, state: FSMContext, command: CommandObject)
 
 @router.message(F.text == REPORT_BUTTON_TEXT)
 async def start_report(message: Message, state: FSMContext) -> None:
-    can_create, reason = db.can_create_report(message.from_user.id)
-    if not can_create:
-        if reason == "active_exists":
-            await message.answer(
-                "У вас уже есть активная жалоба. Сначала нажмите «✅ Решено», "
-                "если проблема устранена, либо подождите, пока она устареет "
-                "(автоматически через 3 часа).",
-                reply_markup=main_menu_keyboard(),
-            )
-        else:
-            await message.answer(
-                "Вы недавно уже отправляли жалобу. Подождите несколько минут "
-                "перед отправкой новой.",
-                reply_markup=main_menu_keyboard(),
-            )
-        return
-
     await state.set_state(ReportFlow.choosing_category)
     await message.answer("Выберите тип проблемы:", reply_markup=category_keyboard())
 
@@ -75,6 +63,25 @@ async def choose_category(callback: CallbackQuery, state: FSMContext) -> None:
     category = callback.data.split(":", 1)[1]
     if category not in CATEGORIES:
         await callback.answer("Неизвестная категория", show_alert=True)
+        return
+
+    # Анти-спам проверяется по конкретной категории: активная жалоба на свет
+    # не мешает сообщить о газе или отоплении — это независимые проблемы.
+    can_create, reason = db.can_create_report(callback.from_user.id, category)
+    if not can_create:
+        if reason == "active_exists":
+            await callback.answer(
+                f"У вас уже есть активная жалоба «{CATEGORIES[category]}». "
+                "Сначала нажмите «✅ Решено», если проблема устранена, либо "
+                "подождите, пока она устареет (автоматически через 3 часа).",
+                show_alert=True,
+            )
+        else:
+            await callback.answer(
+                f"Вы недавно уже отправляли жалобу «{CATEGORIES[category]}». "
+                "Подождите несколько минут перед отправкой новой.",
+                show_alert=True,
+            )
         return
 
     await state.update_data(category=category)
@@ -197,19 +204,46 @@ async def waiting_location_wrong_input(message: Message) -> None:
 @router.message(F.text == RESOLVE_BUTTON_TEXT)
 async def resolve_report(message: Message, state: FSMContext) -> None:
     await state.clear()
-    resolved = db.resolve_last_report(message.from_user.id)
-    if resolved is None:
+    active = db.get_active_reports_for_user(message.from_user.id)
+
+    if not active:
         await message.answer(
             "У вас нет активных жалоб.", reply_markup=main_menu_keyboard()
         )
         return
 
-    category = resolved["category"]
+    if len(active) == 1:
+        resolved = db.resolve_report_by_id(message.from_user.id, active[0]["id"])
+        category = resolved["category"]
+        await message.answer(
+            f"Отлично! Жалоба ({CATEGORIES.get(category, category)}) отмечена как решённая "
+            "и исчезнет с карты.",
+            reply_markup=main_menu_keyboard(),
+        )
+        return
+
+    await state.set_state(ResolveFlow.choosing_report)
     await message.answer(
-        f"Отлично! Жалоба ({CATEGORIES.get(category, category)}) отмечена как решённая "
-        "и исчезнет с карты.",
-        reply_markup=main_menu_keyboard(),
+        "У вас несколько активных жалоб. Какую отметить как решённую?",
+        reply_markup=resolve_keyboard(active),
     )
+
+
+@router.callback_query(ResolveFlow.choosing_report, F.data.startswith("resolve:"))
+async def resolve_report_by_callback(callback: CallbackQuery, state: FSMContext) -> None:
+    report_id = int(callback.data.split(":", 1)[1])
+    resolved = db.resolve_report_by_id(callback.from_user.id, report_id)
+    await state.clear()
+    if resolved is None:
+        await callback.answer("Эта жалоба уже неактивна.", show_alert=True)
+        return
+
+    category = resolved["category"]
+    await callback.message.edit_text(
+        f"Отлично! Жалоба ({CATEGORIES.get(category, category)}) отмечена как решённая "
+        "и исчезнет с карты."
+    )
+    await callback.answer()
 
 
 @router.message(F.text == NOTIFY_BUTTON_TEXT)
